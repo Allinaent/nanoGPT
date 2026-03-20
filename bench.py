@@ -2,11 +2,11 @@
 A much shorter version of train.py for benchmarking
 """
 import os
-from contextlib import nullcontext
 import numpy as np
 import time
 import torch
 from model import GPTConfig, GPT
+from utils import setup_device_and_dtype, set_seed
 
 # -----------------------------------------------------------------------------
 batch_size = 12
@@ -21,13 +21,8 @@ profile = False # use pytorch profiler, or just simple benchmarking?
 exec(open('configurator.py').read()) # overrides from command line or config file
 # -----------------------------------------------------------------------------
 
-torch.manual_seed(seed)
-torch.cuda.manual_seed(seed)
-torch.backends.cuda.matmul.allow_tf32 = True # allow tf32 on matmul
-torch.backends.cudnn.allow_tf32 = True # allow tf32 on cudnn
-device_type = 'cuda' if 'cuda' in device else 'cpu' # for later use in torch.autocast
-ptdtype = {'float32': torch.float32, 'bfloat16': torch.bfloat16, 'float16': torch.float16}[dtype]
-ctx = nullcontext() if device_type == 'cpu' else torch.amp.autocast(device_type=device_type, dtype=ptdtype)
+set_seed(seed)
+device, device_type, ptdtype, ctx = setup_device_and_dtype(device, dtype)
 
 # data loading init
 if real_data:
