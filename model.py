@@ -328,3 +328,57 @@ class GPT(nn.Module):
             idx = torch.cat((idx, idx_next), dim=1)
 
         return idx
+
+    @classmethod
+    def from_checkpoint(cls, ckpt_path, device='cpu', override_args=None):
+        """
+        Load a model from a checkpoint file.
+        
+        Args:
+            ckpt_path (str): Path to the checkpoint file
+            device (str): Device to map the checkpoint to
+            override_args (dict): Optional arguments to override model config
+            
+        Returns:
+            tuple: (model, checkpoint)
+                - model: Loaded GPT model
+                - checkpoint: Full checkpoint dictionary
+        """
+        override_args = override_args or {}
+        checkpoint = torch.load(ckpt_path, map_location=device)
+        
+        # Create model config from checkpoint
+        model_args = checkpoint['model_args'].copy()
+        
+        # Apply any overrides
+        model_args.update(override_args)
+        
+        # Create and load model
+        gptconf = GPTConfig(**model_args)
+        model = cls(gptconf)
+        
+        # Fix state_dict keys (remove unwanted prefixes)
+        state_dict = checkpoint['model']
+        unwanted_prefix = '_orig_mod.'
+        for k, v in list(state_dict.items()):
+            if k.startswith(unwanted_prefix):
+                state_dict[k[len(unwanted_prefix):]] = state_dict.pop(k)
+        
+        model.load_state_dict(state_dict)
+        return model, checkpoint
+
+    def load_state_dict_fixed(self, state_dict, strict=True):
+        """
+        Load state dict with automatic handling for unwanted prefixes.
+        
+        Args:
+            state_dict (dict): State dictionary to load
+            strict (bool): Whether to strictly enforce that the keys match
+        """
+        # Fix state_dict keys (remove unwanted prefixes)
+        unwanted_prefix = '_orig_mod.'
+        for k, v in list(state_dict.items()):
+            if k.startswith(unwanted_prefix):
+                state_dict[k[len(unwanted_prefix):]] = state_dict.pop(k)
+        
+        super().load_state_dict(state_dict, strict=strict)
