@@ -328,3 +328,15 @@ class GPT(nn.Module):
             idx = torch.cat((idx, idx_next), dim=1)
 
         return idx
+
+    def load_checkpoint(self, checkpoint, device):
+        """
+        Load model state from a checkpoint dict.
+        Handles the unwanted_prefix ('_orig_mod.') that may appear in some checkpoints.
+        """
+        state_dict = checkpoint['model']
+        unwanted_prefix = '_orig_mod.'
+        for k, v in list(state_dict.items()):
+            if k.startswith(unwanted_prefix):
+                state_dict[k[len(unwanted_prefix):]] = state_dict.pop(k)
+        self.load_state_dict(state_dict)
