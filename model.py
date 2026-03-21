@@ -302,6 +302,33 @@ class GPT(nn.Module):
         mfu = flops_achieved / flops_promised
         return mfu
 
+    def load_checkpoint(self, checkpoint, device='cuda', strict=True):
+        """
+        从检查点加载模型状态。
+
+        Args:
+            checkpoint: 检查点文件路径或已加载的检查点字典
+            device: 加载设备
+            strict: 是否严格匹配状态字典
+
+        Returns:
+            dict: 检查点中的其他信息（如优化器状态、迭代次数等）
+        """
+        # 如果传入的是路径，则加载检查点
+        if isinstance(checkpoint, str):
+            checkpoint = torch.load(checkpoint, map_location=device)
+
+        state_dict = checkpoint['model']
+
+        # 处理unwanted_prefix问题
+        unwanted_prefix = '_orig_mod.'
+        for k in list(state_dict.keys()):
+            if k.startswith(unwanted_prefix):
+                state_dict[k[len(unwanted_prefix):]] = state_dict.pop(k)
+
+        self.load_state_dict(state_dict, strict=strict)
+        return checkpoint
+
     @torch.no_grad()
     def generate(self, idx, max_new_tokens, temperature=1.0, top_k=None):
         """
